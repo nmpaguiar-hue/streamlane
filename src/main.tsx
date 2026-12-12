@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowUpRight,
-  ArrowRight,
   Check,
   ChevronDown,
   Copy,
@@ -13,7 +11,6 @@ import {
   MoveDown,
   MoveUp,
   RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -41,9 +38,12 @@ type Preview = {
 function initial() {
   try {
     const segment = location.pathname.split('/').filter(Boolean)[0];
-    if (segment && segment !== 'configure') return decode(segment);
+    if (segment && segment !== 'configure')
+      return { ...decode(segment), revision: 3 as const, posters: false };
     const saved = localStorage.getItem('streamlane');
-    return saved ? decode(saved) : defaults;
+    return saved
+      ? { ...decode(saved), revision: 3 as const, posters: false }
+      : defaults;
   } catch {
     return defaults;
   }
@@ -174,7 +174,7 @@ function App() {
           streamlane<span>para Stremio</span>
         </a>
         <a className="nav-link" href="#configuracao">
-          Personalizar <ArrowUpRight size={16} />
+          Personalizar
         </a>
       </header>
       <main>
@@ -196,7 +196,7 @@ function App() {
               nova perspetiva ao teu Stremio.
             </p>
             <a className="button primary hero-button" href="#configuracao">
-              Criar o meu início <ArrowRight size={19} />
+              Criar o meu início
             </a>
             <div className="hero-foot">
               <Check size={14} /> Sem conta <span /> Sem base de dados <span />{' '}
@@ -208,9 +208,7 @@ function App() {
             aria-label="Ilustração conceptual de uma seleção de cinema"
           >
             <div className="orb" />
-            <div className="art-label">
-              <Sparkles size={13} /> A TUA PRÓXIMA SESSÃO
-            </div>
+            <div className="art-label">A TUA PRÓXIMA SESSÃO</div>
             <div className="art-posters">
               <div className="art-card art-one">
                 <small>UMA NOVA PERSPETIVA</small>
@@ -260,9 +258,7 @@ function App() {
           <span>
             <MonitorPlay /> Em todos os teus ecrãs
           </span>
-          <span>
-            <Sparkles /> Ao teu gosto, ao teu ritmo
-          </span>
+          <span>Ao teu gosto, ao teu ritmo</span>
         </div>
         <section id="configuracao" className="workspace">
           <div className="section-heading">
@@ -509,7 +505,6 @@ function App() {
                           });
                         }}
                       >
-                        <span>{m.icon}</span>
                         {m.name}
                         {config.modes.includes(m.key) && <Check size={13} />}
                       </button>
@@ -563,17 +558,9 @@ function App() {
                     ))}
                   </div>
                 )}
-                <label className="check-row">
-                  <div>
-                    <strong>Posters com personalidade</strong>
-                    <small>Ranking, selo da plataforma e novidades.</small>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={config.posters}
-                    onChange={(e) => update({ posters: e.target.checked })}
-                  />
-                </label>
+                <p className="subtle">
+                  Capas originais, sem selos, números ou texto sobreposto.
+                </p>
               </section>
               <section className="panel order-panel">
                 <div className="panel-title">
@@ -683,16 +670,19 @@ function App() {
                 <h3>{preview?.name || 'Histórias à tua medida'}</h3>
                 <div className="poster-grid">
                   {preview?.items.length
-                    ? preview.items.slice(0, 6).map((p, i) => (
+                    ? preview.items.slice(0, 6).map((p) => (
                         <div className="preview-card" key={p.id}>
                           <div className="poster">
                             <img src={p.poster} alt={p.title} />
-                            {config.posters &&
-                              preview.name.includes('Top 10') && <b>{i + 1}</b>}
                           </div>
                           <strong>{p.title}</strong>
                           <small>
-                            {p.year} <span>★ {p.rating.toFixed(1)}</span>
+                            {p.year}{' '}
+                            <span>
+                              {p.rating > 0
+                                ? `TMDB ${p.rating.toFixed(1)}`
+                                : ''}
+                            </span>
                           </small>
                         </div>
                       ))
@@ -741,7 +731,7 @@ function App() {
                       else setNotice(true);
                     }}
                   >
-                    Instalar no Stremio <ArrowUpRight size={19} />
+                    Instalar no Stremio
                   </a>
                   <button
                     className="button secondary"
@@ -828,13 +818,12 @@ function App() {
             inclui episódios recentes de séries já existentes.
           </p>
           <p>
-            As sinopses usam a tradução TMDB identificada como português de
-            Portugal. Quando não existe, essa ausência é indicada. Outros addons
-            podem ter prioridade no ecrã de detalhes do Stremio. O addon
-            acrescenta catálogos. O Stremio controla a apresentação, a
-            prioridade dos metadados e a ordem final do Board. O TMDB não dispõe
-            de um género oficial de terror para séries; esse catálogo só aparece
-            em filmes.
+            As sinopses dão prioridade a português de Portugal, seguido de
+            português do Brasil e inglês. Outros addons podem ter prioridade no
+            ecrã de detalhes do Stremio. O addon acrescenta catálogos. O Stremio
+            controla a apresentação, a prioridade dos metadados e a ordem final
+            do Board. O TMDB não dispõe de um género oficial de terror para
+            séries; esse catálogo só aparece em filmes.
           </p>
         </details>
       </main>

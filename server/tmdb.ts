@@ -114,20 +114,30 @@ export async function providers(region: string): Promise<ProviderMap> {
   }
   return out;
 }
-// Use the country-specific translation explicitly; a generic Portuguese fallback
-// can otherwise introduce pt-BR text. Never label English as pt-PT.
+// Prefer the requested regional synopsis, then Brazilian Portuguese, then English.
+// Select each field independently: an empty PT entry must not hide a usable BR one.
 export function localizeRecord(d: any, language: string) {
   if (language !== 'pt-PT') return { ...d };
-  const translation = d.translations?.translations?.find(
-    (x: any) => x.iso_639_1 === 'pt' && x.iso_3166_1 === 'PT',
-  )?.data;
+  const all = d.translations?.translations || [];
+  const byLocale = (lang: string, country: string) =>
+    all.find((x: any) => x.iso_639_1 === lang && x.iso_3166_1 === country)
+      ?.data;
+  const choices = [
+    byLocale('pt', 'PT'),
+    byLocale('pt', 'BR'),
+    byLocale('en', 'US'),
+    byLocale('en', 'GB'),
+  ].filter(Boolean);
+  const pick = (key: string) =>
+    choices
+      .map((x) => (typeof x[key] === 'string' ? x[key].trim() : ''))
+      .find(Boolean);
   return {
     ...d,
     overview:
-      translation?.overview?.trim() ||
-      'Sinopse em português de Portugal ainda não disponível.',
-    title: translation?.title || d.title,
-    name: translation?.name || d.name,
+      pick('overview') || d.overview?.trim() || 'Sinopse ainda não disponível.',
+    title: pick('title') || d.title,
+    name: pick('name') || d.name,
   };
 }
 export async function summary(type: MediaType, id: number, language: string) {

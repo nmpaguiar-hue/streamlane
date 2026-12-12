@@ -63,10 +63,10 @@ export const platforms = [
   },
 ] as const;
 export const modes = [
-  { key: 'new', name: 'Novidades', icon: '✦' },
-  { key: 'top', name: 'Top 10 de hoje', icon: '↗' },
-  { key: 'rated', name: 'Mais bem avaliados', icon: '★' },
-  { key: 'week', name: 'Tendências da semana', icon: '◈' },
+  { key: 'new', name: 'Novidades', icon: '' },
+  { key: 'top', name: 'Top 10 de hoje', icon: '' },
+  { key: 'rated', name: 'Mais bem avaliados', icon: '' },
+  { key: 'week', name: 'Tendências da semana', icon: '' },
 ] as const;
 export const configSchema = z
   .object({
@@ -118,9 +118,9 @@ export const configSchema = z
       )
       .max(8)
       .default(['premieres', 'classics']),
-    revision: z.literal(2).default(2),
+    revision: z.union([z.literal(2), z.literal(3)]).default(3),
     order: z.array(z.string().max(100)).max(100).default([]),
-    posters: z.boolean().default(true),
+    posters: z.boolean().default(false),
   })
   .strict()
   .superRefine((c, ctx) => {
@@ -201,7 +201,7 @@ export function catalogs(c: Config, p: ProviderMap): Catalog[] {
             name:
               mode === 'selection'
                 ? `${platforms.find((x) => x.key === key)!.name} · ${kind}`
-                : `${platforms.find((x) => x.key === key)!.name} · ${m!.icon} ${m!.name} · ${kind}`,
+                : `${platforms.find((x) => x.key === key)!.name} · ${m!.name} · ${kind}`,
             platform: key,
             mode,
             extra: mode === 'top' ? [] : [{ name: 'skip', isRequired: false }],
@@ -210,9 +210,9 @@ export function catalogs(c: Config, p: ProviderMap): Catalog[] {
   if (c.globals)
     for (const type of c.types)
       for (const [mode, name] of [
-        ['popular', `↗ Em alta · ${c.region}`],
-        ['premieres', '✦ Esta semana'],
-        ['classics', '◆ Clássicos essenciais'],
+        ['popular', `Em alta · ${c.region}`],
+        ['premieres', 'Esta semana'],
+        ['classics', 'Clássicos essenciais'],
         ...genreNames.map((g, i) => [`genre${i}`, g]),
       ]) {
         if (

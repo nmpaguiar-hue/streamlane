@@ -223,7 +223,8 @@ test('top has at most ten entries and no second page', async () => {
     'https://example.com',
   );
   assert.equal(top.metas.length, 10);
-  assert(top.metas[0].poster?.includes('rank=1'));
+  assert.match(top.metas[0].poster || '', /^https:\/\/image\.tmdb\.org\//);
+  assert(!top.metas[0].poster?.includes('rank='));
   assert.deepEqual(
     await catalog(defaults, 'movie', 'netflix.top', 100, 'https://example.com'),
     { metas: [] },
@@ -279,7 +280,7 @@ test('poster rejects arbitrary URLs and redirects to original on render failure'
   );
 });
 
-test('poster composition returns PNG with rounded transparency and cache', async () => {
+test('legacy decorated poster URLs redirect to unobstructed originals', async () => {
   const req = {
     method: 'GET',
     query: { path: '/render.jpg', platform: 'netflix', rank: '1', fresh: '1' },
@@ -287,22 +288,15 @@ test('poster composition returns PNG with rounded transparency and cache', async
     socket: { remoteAddress: 'render' },
   } as any;
   const res = response();
-  let bytes: Buffer | undefined;
-  res.end = ((data?: Buffer) => {
-    bytes = data;
-    return res;
-  }) as any;
   await poster(req, res as any);
-  assert.equal(res.code, 200);
-  assert.equal(res.headers['Content-Type'], 'image/png');
-  assert(bytes);
-  const info = await sharp(bytes).metadata();
-  assert.equal(info.width, 500);
-  assert.equal(info.height, 750);
-  assert.equal(info.hasAlpha, true);
+  assert.equal(res.code, 302);
+  assert.equal(
+    res.headers.Location,
+    'https://image.tmdb.org/t/p/w500/render.jpg',
+  );
 });
 
-test('explicit PT translation wins; never use BR or English as pt-PT', () => {
+test('synopsis fallback follows PT, BR, English in that order', () => {
   const d = {
     overview: 'English fallback',
     translations: {
@@ -321,7 +315,7 @@ test('explicit PT translation wins; never use BR or English as pt-PT', () => {
     },
   };
   assert.equal(localizeRecord(d, 'pt-PT').overview, 'Uma equipa em missão.');
-  assert.match(
+  assert.equal(
     localizeRecord(
       {
         overview: 'English',
@@ -329,7 +323,48 @@ test('explicit PT translation wins; never use BR or English as pt-PT', () => {
       },
       'pt-PT',
     ).overview,
-    /ainda não disponível/,
+    'Sinopse brasileira',
+  );
+  assert.equal(
+    localizeRecord(
+      {
+        overview: 'Generic',
+        translations: {
+          translations: [
+            {
+              iso_639_1: 'en',
+              iso_3166_1: 'US',
+              data: { overview: 'English synopsis' },
+            },
+          ],
+        },
+      },
+      'pt-PT',
+    ).overview,
+    'English synopsis',
+  );
+  assert.equal(
+    localizeRecord(
+      {
+        translations: {
+          translations: [
+            { iso_639_1: 'pt', iso_3166_1: 'PT', data: { overview: '  ' } },
+            {
+              iso_639_1: 'pt',
+              iso_3166_1: 'BR',
+              data: { overview: 'Texto brasileiro' },
+            },
+            {
+              iso_639_1: 'en',
+              iso_3166_1: 'US',
+              data: { overview: 'English' },
+            },
+          ],
+        },
+      },
+      'pt-PT',
+    ).overview,
+    'Texto brasileiro',
   );
   assert.equal(localizeRecord(d, 'en-US').overview, 'English fallback');
 });
@@ -358,4 +393,22 @@ test('series new releases use recent episode dates rather than first premiere cu
   assert(p['air_date.gte']);
   assert(p['air_date.lte']);
   assert.equal(p['first_air_date.gte'], undefined);
+});
+
+test('catalogue names stay plain and original posters ignore legacy decoration preference', async () => {
+  const p = await providers('PT');
+  for (const layout of ['compact', 'complete'] as const) {
+    const rows = catalogs({ ...defaults, layout }, p);
+    assert(rows.every((r) => !/[★✦↗◈◆]/.test(r.name)));
+  }
+  const data = await catalog(
+    { ...defaults, posters: true },
+    'movie',
+    'netflix.top',
+    0,
+    'https://example.com',
+  );
+  assert(
+    data.metas.every((m) => m.poster?.startsWith('https://image.tmdb.org/')),
+  );
 });

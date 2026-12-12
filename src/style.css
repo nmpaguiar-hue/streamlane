@@ -6,7 +6,7 @@
   font-synthesis: none;
   font-weight: 400;
   --muted: #858c9c;
-  --accent: #bdfb72;
+  --accent: #b7c8dc;
   --line: #252a34;
 }
 * {
@@ -121,7 +121,7 @@ header {
   border-radius: 50%;
   background: var(--accent);
   display: inline-block;
-  box-shadow: 0 0 13px #bdfb7260;
+  box-shadow: 0 0 13px #b7c8dc60;
 }
 .hero h1 {
   font-family: Manrope, sans-serif;
@@ -318,7 +318,7 @@ header {
 }
 .floating-icon {
   color: var(--accent);
-  background: #bdfb7212;
+  background: #b7c8dc12;
   border-radius: 10px;
   padding: 10px;
   display: flex;
@@ -452,8 +452,8 @@ header {
   border-color: #5b6979;
 }
 .platform.selected {
-  border-color: #bdfb7270;
-  background: linear-gradient(160deg, #bdfb720a, #181f25);
+  border-color: #b7c8dc70;
+  background: linear-gradient(160deg, #b7c8dc0a, #181f25);
 }
 .platform-top {
   display: flex;
@@ -584,9 +584,9 @@ select {
   margin-left: auto;
 }
 .mode.active {
-  border-color: #bdfb7240;
+  border-color: #b7c8dc40;
   color: #dce6d5;
-  background: #bdfb7208;
+  background: #b7c8dc08;
 }
 .mode > span {
   font-size: 15px;
@@ -875,8 +875,8 @@ select {
 }
 .api-warning {
   padding: 14px;
-  background: #bdfb7207;
-  border: 1px solid #bdfb7220;
+  background: #b7c8dc07;
+  border: 1px solid #b7c8dc20;
   border-radius: 9px;
   margin-top: 15px;
   font-size: 10px;
@@ -1233,8 +1233,8 @@ footer > small {
   text-align: left;
 }
 .layout-choice.active {
-  border-color: #bdfb7280;
-  background: #bdfb7209;
+  border-color: #b7c8dc80;
+  background: #b7c8dc09;
 }
 .layout-choice strong {
   display: block;
@@ -1270,9 +1270,9 @@ footer > small {
 }
 .quick-presets button:hover,
 .collection-chips button.active {
-  border-color: #bdfb7270;
-  color: #c5f49a;
-  background: #bdfb720a;
+  border-color: #b7c8dc70;
+  color: #dce6f2;
+  background: #b7c8dc0a;
 }
 .collection-chips {
   display: flex;
@@ -1291,7 +1291,7 @@ footer > small {
   font-size: 10px;
 }
 .layout-choice:focus-visible {
-  outline: 2px solid #bdfb72;
+  outline: 2px solid #b7c8dc;
 }
 .quick-presets button,
 .collection-chips button {
@@ -1301,4 +1301,58 @@ footer > small {
   .layout-options {
     grid-template-columns: 1fr;
   }
+}
+
+/* Flat visual treatment: neutral surfaces and original, unobstructed posters. */
+.panel,
+.preview-panel,
+.platform.selected {
+  background: #121720;
+  box-shadow: none;
+}
+.preview-panel {
+  border-color: #2b3441;
+}
+.live-dot {
+  box-shadow: none;
+}
+.orb {
+  display: none;
+}
+.floating {
+  background: #161c25;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.button:hover {
+  transform: none;
+}
+.poster > b {
+  display: none;
+}
+.platform {
+  box-shadow: none;
+}
+.hero h1 span {
+  color: #c6d4e6;
+}
+.mode.active {
+  background: #1a2533;
+  color: #dce6f2;
+}
+.primary {
+  background: #b7c8dc;
+  color: #111a26;
+}
+.art-card {
+  box-shadow: none;
+}
+.poster {
+  border-radius: 8px;
+}
+.layout-choice.active {
+  background: #1a2533;
+}
+.platform:hover {
+  transform: none;
 }

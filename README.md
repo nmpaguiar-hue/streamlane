@@ -4,14 +4,22 @@ As tuas plataformas. Um só início.
 
 Addon configurável de catálogos para Stremio, em TypeScript, com página de instalação React, TMDB e funções Node.js na Vercel. Só fornece catálogos e metadados. Não fornece streams.
 
-## Versão 1.1.0
+## Versão 1.1.1
+
+- Nomes de catálogos sem estrelas, setas ou outros símbolos decorativos.
+- Posters originais TMDB sem selos, rankings ou texto sobreposto. URLs antigos de imagens decoradas redirecionam para a imagem original. Isto elimina a dependência de fontes SVG que originava caracteres incorretos no servidor.
+- Sinopses por ordem: português de Portugal, português do Brasil, inglês (EUA/Reino Unido), texto disponível no registo, aviso de ausência. Campos vazios não impedem o fallback seguinte.
+- Interface com superfícies planas e acento azul discreto. A preferência antiga de posters é aceite nos URLs por compatibilidade, mas não acrescenta decorações.
+- Reinstalar a configuração atualizada faz o Stremio receber os novos nomes e URLs das imagens. A aplicação pode conservar imagens e manifests antigos em cache.
+
+## Versão 1.1.0 (histórico)
 
 - Modo compacto por defeito: uma seleção por plataforma/tipo, em vez de quatro linhas semelhantes. Com as quatro plataformas predefinidas e ambos os tipos, 12 linhas em vez de 47.
 - Seleções misturam popularidade, novidades e boas avaliações, removendo títulos repetidos dentro de cada linha. O mesmo título ainda pode existir em plataformas diferentes se estiver disponível em ambas.
 - Coleções adicionais selecionáveis: Esta semana, Clássicos, Em alta e géneros. Perfis rápidos e pré-visualização individual de cada catálogo.
 - Séries em Novidades/Esta semana usam `air_date.gte` e `air_date.lte`, incluindo episódios recentes de séries já existentes.
 - Apple TV conciliada por aliases exatos e prioridade explícita, distinguindo a subscrição de Apple TV Store e canais adicionais. Os IDs continuam a vir do TMDB.
-- Catálogos e metadados consultam `translations` e só usam a tradução `pt` + `PT` nas sinopses quando o idioma escolhido é pt-PT. Não se usa pt-BR nem inglês como substituto. Na ausência de tradução, mostra-se essa informação em português. Isto não é um serviço de tradução automática e não corrige erros editoriais de uma tradução marcada PT pelo TMDB.
+- Catálogos e metadados consultam `translations`. Na versão 1.1.1, a prioridade é pt-PT, pt-BR e inglês. Isto não é um serviço de tradução automática e não corrige erros editoriais de uma tradução marcada PT pelo TMDB.
 - O Stremio pode continuar a mostrar sinopses de outro addon no ecrã de detalhes, dependendo da prioridade do cliente. Reinstala a configuração nova para atualizar as linhas e evitar URLs antigos em cache. Os endpoints dos catálogos anteriores continuam compatíveis.
 
 ## 1. Arquitetura e limites
@@ -66,7 +74,7 @@ O protocolo de catálogo usa páginas de 100 itens. Cada página agrega várias 
 
 Resultados podem mudar entre pedidos se o ranking TMDB mudar. Não existe snapshot persistente nem promessa de paginação imutável durante várias horas. A primeira página com cache frio pode gerar dezenas de pedidos `external_ids`; por isso estão definidos limite de concorrência, cache e duração de função de 60 segundos. Mede o tráfego real antes de abrir a instalação a uma comunidade grande.
 
-Metadados de séries carregam até 60 temporadas e identificadores `tt1234567:temporada:episódio`. Géneros, sinopse, imagens, trailers YouTube e logo do título são incluídos quando o TMDB os disponibiliza. Em pt-PT, sinopses em falta são assinaladas; não são substituídas por inglês ou pt-BR. O campo `imdbRating` é a avaliação TMDB, porque este é o campo de apresentação do protocolo Stremio; não representa votos obtidos no IMDb.
+Metadados de séries carregam até 60 temporadas e identificadores `tt1234567:temporada:episódio`. Géneros, sinopse, imagens, trailers YouTube e logo do título são incluídos quando o TMDB os disponibiliza. Nas sinopses, a prioridade é pt-PT, pt-BR e inglês. O campo `imdbRating` é a avaliação TMDB, porque este é o campo de apresentação do protocolo Stremio; não representa votos obtidos no IMDb.
 
 ## 2. Estrutura completa
 

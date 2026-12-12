@@ -4,20 +4,12 @@ import {
   type MediaType,
   type ProviderMap,
 } from '../src/config.js';
-import {
-  tmdb,
-  providers,
-  summary,
-  details,
-  media,
-  dateAgo,
-  HttpError,
-} from './tmdb.js';
+import { tmdb, providers, summary, details, media, HttpError } from './tmdb.js';
 import { candidates } from './discovery.js';
 export function manifest(c: Config, p: ProviderMap, origin: string) {
   return {
     id: 'pt.streamlane.catalogs',
-    version: '1.1.0',
+    version: '1.1.1',
     name: 'Streamlane',
     description:
       'As tuas plataformas. Um só início. Catálogos TMDB com disponibilidade regional. Top 10 por popularidade, sem streams.',
@@ -60,8 +52,9 @@ export async function catalog(
   type: MediaType,
   id: string,
   skip: number,
-  origin: string,
+  _origin: string,
 ) {
+  void _origin; // Kept in the public function signature for older callers.
   const p = await providers(c.region),
     row =
       catalogs(c, p).find((x) => x.type === type && x.id === id) ||
@@ -91,7 +84,6 @@ export async function catalog(
     throw new HttpError(400, 'skip deve ser 0, 100, 200, 300 ou 400.');
   if (row.mode === 'top' && skip) return { metas: [] };
   if (type === 'series' && row.mode === 'genre2') return { metas: [] }; // TMDB has no official horror TV genre.
-  const provider = row.platform ? p[row.platform]?.[type] : undefined;
   const wanted = row.mode === 'top' ? 10 : skip + 100;
   const eligible: any[] = [];
   const seen = new Set<number>();
@@ -128,16 +120,8 @@ export async function catalog(
     if (page >= data.total_pages) break;
   }
   return {
-    metas: eligible.slice(skip, wanted).map(({ d, imdb }, i) => {
+    metas: eligible.slice(skip, wanted).map(({ d, imdb }) => {
       const m = baseMeta(d, type, imdb);
-      if (c.posters && d.poster_path) {
-        const q = new URLSearchParams({ path: d.poster_path });
-        if (provider && row.platform) q.set('platform', row.platform);
-        if (row.mode === 'top') q.set('rank', String(i + 1));
-        if ((d.release_date || d.first_air_date || '') >= dateAgo(30))
-          q.set('fresh', '1');
-        m.poster = `${origin}/api/poster?${q}`;
-      }
       return m;
     }),
   };
