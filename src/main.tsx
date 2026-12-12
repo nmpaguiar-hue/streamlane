@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   catalogs,
+  collectionOptions,
   decode,
   defaults,
   encode,
@@ -48,6 +49,7 @@ function initial() {
   }
 }
 function App() {
+  const [previewKey, setPreviewKey] = useState('');
   const [config, setConfig] = useState<Config>(initial),
     [providerMap, setProviderMap] = useState<ProviderMap>({}),
     [regions, setRegions] = useState([
@@ -67,7 +69,11 @@ function App() {
     [drag, setDrag] = useState<string | null>(null);
   const token = useMemo(() => encode(config), [config]);
   useEffect(() => {
-    localStorage.setItem('streamlane', token);
+    try {
+      localStorage.setItem('streamlane', token);
+    } catch {
+      /* Preferences still remain in the install URL. */
+    }
   }, [token]);
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +112,10 @@ function App() {
     const controller = new AbortController();
     setPreviewLoading(true);
     const timer = setTimeout(() => {
-      fetch(`/api/preview?config=${token}`, { signal: controller.signal })
+      fetch(
+        `/api/preview?config=${token}&catalog=${encodeURIComponent(previewKey)}`,
+        { signal: controller.signal },
+      )
         .then(async (r) => {
           const d = await r.json();
           if (!r.ok) throw new Error(d.error);
@@ -124,7 +133,7 @@ function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [token, status]);
+  }, [token, status, previewKey]);
   const rows = useMemo(
     () => catalogs(config, providerMap),
     [config, providerMap],
@@ -404,32 +413,115 @@ function App() {
                   <span className="step">02</span>
                   <h3>A tua seleção</h3>
                 </div>
-                <div className="mode-grid">
-                  {modes.map((m) => (
-                    <button
-                      key={m.key}
-                      className={`mode ${config.modes.includes(m.key) ? 'active' : ''}`}
-                      aria-pressed={config.modes.includes(m.key)}
-                      onClick={() => {
-                        const selected = config.modes.includes(m.key);
-                        if (selected && config.modes.length === 1) return;
-                        update({
-                          modes: selected
-                            ? config.modes.filter((x) => x !== m.key)
-                            : [...config.modes, m.key],
-                        });
-                      }}
-                    >
-                      <span>{m.icon}</span>
-                      {m.name}
-                      {config.modes.includes(m.key) && <Check size={13} />}
-                    </button>
-                  ))}
+                <div
+                  className="layout-options"
+                  role="group"
+                  aria-label="Organização dos catálogos"
+                >
+                  <button
+                    className={
+                      config.layout === 'compact'
+                        ? 'layout-choice active'
+                        : 'layout-choice'
+                    }
+                    aria-pressed={config.layout === 'compact'}
+                    onClick={() => update({ layout: 'compact', order: [] })}
+                  >
+                    <strong>Compacto</strong>
+                    <small>
+                      Uma seleção por plataforma. Menos linhas, mais variedade.
+                    </small>
+                  </button>
+                  <button
+                    className={
+                      config.layout === 'complete'
+                        ? 'layout-choice active'
+                        : 'layout-choice'
+                    }
+                    aria-pressed={config.layout === 'complete'}
+                    onClick={() => update({ layout: 'complete', order: [] })}
+                  >
+                    <strong>Detalhado</strong>
+                    <small>
+                      Separa novidades, Top 10, avaliações e tendências.
+                    </small>
+                  </button>
                 </div>
+                <div className="quick-presets">
+                  <span>Começar com</span>
+                  <button
+                    onClick={() =>
+                      update({
+                        layout: 'compact',
+                        globals: true,
+                        collections: ['premieres', 'classics'],
+                        order: [],
+                      })
+                    }
+                  >
+                    Equilibrado
+                  </button>
+                  <button
+                    onClick={() =>
+                      update({
+                        layout: 'compact',
+                        globals: config.platforms.length === 0,
+                        collections: ['premieres'],
+                        order: [],
+                      })
+                    }
+                  >
+                    Só plataformas
+                  </button>
+                  <button
+                    onClick={() =>
+                      update({
+                        layout: 'compact',
+                        globals: true,
+                        collections: ['genre4'],
+                        types: ['movie', 'series'],
+                        order: [],
+                      })
+                    }
+                  >
+                    Animação
+                  </button>
+                </div>
+                <p className="subtle">
+                  {config.layout === 'compact'
+                    ? 'Cada seleção combina títulos populares, estreias ou episódios recentes e boas avaliações, sem títulos repetidos dentro da mesma linha.'
+                    : 'Escolhe as linhas de cada plataforma. Top 10 e Tendências podem partilhar títulos.'}
+                </p>
+                {config.layout === 'complete' && (
+                  <div className="mode-grid">
+                    {modes.map((m) => (
+                      <button
+                        key={m.key}
+                        className={`mode ${config.modes.includes(m.key) ? 'active' : ''}`}
+                        aria-pressed={config.modes.includes(m.key)}
+                        onClick={() => {
+                          const selected = config.modes.includes(m.key);
+                          if (selected && config.modes.length === 1) return;
+                          update({
+                            modes: selected
+                              ? config.modes.filter((x) => x !== m.key)
+                              : [...config.modes, m.key],
+                          });
+                        }}
+                      >
+                        <span>{m.icon}</span>
+                        {m.name}
+                        {config.modes.includes(m.key) && <Check size={13} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label className="check-row">
                   <div>
                     <strong>Explorar mais além</strong>
-                    <small>Em alta, estreias, clássicos e géneros.</small>
+                    <small>
+                      Adiciona apenas as coleções que te interessam.
+                    </small>
                   </div>
                   <input
                     type="checkbox"
@@ -438,6 +530,39 @@ function App() {
                     onChange={(e) => update({ globals: e.target.checked })}
                   />
                 </label>
+                {config.globals && (
+                  <div
+                    className="collection-chips"
+                    role="group"
+                    aria-label="Coleções adicionais"
+                  >
+                    {collectionOptions.map((o) => (
+                      <button
+                        key={o.key}
+                        aria-pressed={config.collections.includes(o.key)}
+                        className={
+                          config.collections.includes(o.key) ? 'active' : ''
+                        }
+                        onClick={() => {
+                          const has = config.collections.includes(o.key);
+                          if (
+                            has &&
+                            config.collections.length === 1 &&
+                            !config.platforms.length
+                          )
+                            return;
+                          update({
+                            collections: has
+                              ? config.collections.filter((k) => k !== o.key)
+                              : [...config.collections, o.key],
+                          });
+                        }}
+                      >
+                        {o.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label className="check-row">
                   <div>
                     <strong>Posters com personalidade</strong>
@@ -532,6 +657,29 @@ function App() {
                   <img src="/logo.svg" alt="" />O teu novo início{' '}
                   <span>{config.region}</span>
                 </div>
+                {rows.length > 0 && (
+                  <label className="preview-picker">
+                    Pré-visualizar catálogo
+                    <select
+                      value={
+                        rows.some((r) => `${r.type}:${r.id}` === previewKey)
+                          ? previewKey
+                          : ''
+                      }
+                      onChange={(e) => setPreviewKey(e.target.value)}
+                    >
+                      <option value="">Primeiro catálogo da seleção</option>
+                      {rows.map((r) => (
+                        <option
+                          key={`${r.type}:${r.id}`}
+                          value={`${r.type}:${r.id}`}
+                        >
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <h3>{preview?.name || 'Histórias à tua medida'}</h3>
                 <div className="poster-grid">
                   {preview?.items.length
@@ -607,6 +755,8 @@ function App() {
                     A tua configuração fica guardada no URL.
                     <br />
                     Sem registo. Sem palavras-passe.
+                    <br />
+                    Alteraste as linhas? Reinstala esta configuração no Stremio.
                   </small>
                   {notice && (
                     <div className="notice">
@@ -674,11 +824,14 @@ function App() {
             região. Não é um ranking oficial de visualizações. As tendências
             semanais são globais, filtradas pela disponibilidade regional quando
             selecionas plataformas. Novidades significa estreia recente, não
-            data de entrada na plataforma. Em séries, a data é a da primeira
-            estreia da série.
+            data de entrada na plataforma. Em séries, a seleção de novidades
+            inclui episódios recentes de séries já existentes.
           </p>
           <p>
-            O addon acrescenta catálogos. O Stremio controla a apresentação, a
+            As sinopses usam a tradução TMDB identificada como português de
+            Portugal. Quando não existe, essa ausência é indicada. Outros addons
+            podem ter prioridade no ecrã de detalhes do Stremio. O addon
+            acrescenta catálogos. O Stremio controla a apresentação, a
             prioridade dos metadados e a ordem final do Board. O TMDB não dispõe
             de um género oficial de terror para séries; esse catálogo só aparece
             em filmes.

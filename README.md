@@ -4,6 +4,16 @@ As tuas plataformas. Um só início.
 
 Addon configurável de catálogos para Stremio, em TypeScript, com página de instalação React, TMDB e funções Node.js na Vercel. Só fornece catálogos e metadados. Não fornece streams.
 
+## Versão 1.1.0
+
+- Modo compacto por defeito: uma seleção por plataforma/tipo, em vez de quatro linhas semelhantes. Com as quatro plataformas predefinidas e ambos os tipos, 12 linhas em vez de 47.
+- Seleções misturam popularidade, novidades e boas avaliações, removendo títulos repetidos dentro de cada linha. O mesmo título ainda pode existir em plataformas diferentes se estiver disponível em ambas.
+- Coleções adicionais selecionáveis: Esta semana, Clássicos, Em alta e géneros. Perfis rápidos e pré-visualização individual de cada catálogo.
+- Séries em Novidades/Esta semana usam `air_date.gte` e `air_date.lte`, incluindo episódios recentes de séries já existentes.
+- Apple TV conciliada por aliases exatos e prioridade explícita, distinguindo a subscrição de Apple TV Store e canais adicionais. Os IDs continuam a vir do TMDB.
+- Catálogos e metadados consultam `translations` e só usam a tradução `pt` + `PT` nas sinopses quando o idioma escolhido é pt-PT. Não se usa pt-BR nem inglês como substituto. Na ausência de tradução, mostra-se essa informação em português. Isto não é um serviço de tradução automática e não corrige erros editoriais de uma tradução marcada PT pelo TMDB.
+- O Stremio pode continuar a mostrar sinopses de outro addon no ecrã de detalhes, dependendo da prioridade do cliente. Reinstala a configuração nova para atualizar as linhas e evitar URLs antigos em cache. Os endpoints dos catálogos anteriores continuam compatíveis.
+
 ## 1. Arquitetura e limites
 
 A interface React é compilada por Vite para ficheiros estáticos. Os endpoints do protocolo são implementados diretamente em `api/addon.ts`, sem Express e sem `.listen()`. `vercel.json` encaminha os URLs públicos. Zod valida configurações codificadas em base64url. A chave TMDB existe exclusivamente no servidor.
@@ -27,7 +37,7 @@ O addon pode acrescentar linhas ao Board e catálogos ao Discover, dar nomes e p
 
 O TMDB não fornece um ranking oficial diário de visualizações por plataforma em Portugal. O nome Top 10 de hoje designa uma aproximação baseada em popularidade atual. Trending é global, não um ranking calculado só com utilizadores portugueses. `watch_region` filtra disponibilidade, não a origem dos votos/popularidade.
 
-A API também não fornece uma data fiável de entrada em cada plataforma. Novidades significa estreia recente. Em séries usa a primeira estreia da série, não novos episódios ou temporadas. Os dados de disponibilidade podem estar desatualizados.
+A API também não fornece uma data fiável de entrada em cada plataforma. Novidades significa estreia recente. Em séries, Novidades considera episódios recentes; não significa necessariamente uma nova série ou uma temporada inteira. Os dados de disponibilidade podem estar desatualizados.
 
 As plataformas são Netflix, HBO Max/Max, Disney+, Apple TV+, Amazon Prime Video, SkyShowtime, Filmin e Paramount+. Nenhum ID é fixo. São consultados separadamente `/watch/providers/movie` e `/watch/providers/tv`, com `watch_region=PT`. Os nomes são conciliados com uma lista explícita de aliases, sem confundir canais adicionais com a subscrição principal. Plataformas ausentes na região ficam desativadas. Não se substitui Paramount+ por SkyShowtime. Uma mudança de nome no TMDB pode exigir atualizar os aliases.
 
@@ -52,11 +62,11 @@ Existe cache auxiliar em memória, limitado a 2500 entradas, com deduplicação 
 
 ### Paginação
 
-O protocolo de catálogo usa páginas de 100 itens. Cada página agrega várias páginas TMDB de 20 itens. O addon remove candidatos sem IMDb, volta a percorrer a seleção e preenche a página com até 100 IDs válidos antes de aplicar o offset. Assim, um título sem IMDb não faz saltar silenciosamente as páginas seguintes. Aceita `skip=0`, `100`, `200`, `300`, `400`. Pesquisa até 25 páginas TMDB, ou 500 candidatos. Não é uma exportação ilimitada do TMDB. Tendências pesquisa até cinco páginas, ou 100 candidatos, e pode terminar mais cedo. Top 10 tem até dez itens, sem paginação.
+O protocolo de catálogo usa páginas de 100 itens. Cada página agrega várias páginas TMDB de 20 itens. O addon remove candidatos sem IMDb, volta a percorrer a seleção e preenche a página com até 100 IDs válidos antes de aplicar o offset. Assim, um título sem IMDb não faz saltar silenciosamente as páginas seguintes. Aceita `skip=0`, `100`, `200`, `300`, `400`. Pesquisa até 25 páginas TMDB, por fonte. O modo compacto mistura três fontes de até 500 candidatos cada. Não é uma exportação ilimitada do TMDB. Tendências pesquisa até cinco páginas, ou 100 candidatos, e pode terminar mais cedo. Top 10 tem até dez itens, sem paginação.
 
 Resultados podem mudar entre pedidos se o ranking TMDB mudar. Não existe snapshot persistente nem promessa de paginação imutável durante várias horas. A primeira página com cache frio pode gerar dezenas de pedidos `external_ids`; por isso estão definidos limite de concorrência, cache e duração de função de 60 segundos. Mede o tráfego real antes de abrir a instalação a uma comunidade grande.
 
-Metadados de séries carregam até 60 temporadas e identificadores `tt1234567:temporada:episódio`. Géneros, sinopse, imagens, trailers YouTube e logo do título são incluídos quando o TMDB os disponibiliza. Sinopses em falta usam inglês. O campo `imdbRating` é a avaliação TMDB, porque este é o campo de apresentação do protocolo Stremio; não representa votos obtidos no IMDb.
+Metadados de séries carregam até 60 temporadas e identificadores `tt1234567:temporada:episódio`. Géneros, sinopse, imagens, trailers YouTube e logo do título são incluídos quando o TMDB os disponibiliza. Em pt-PT, sinopses em falta são assinaladas; não são substituídas por inglês ou pt-BR. O campo `imdbRating` é a avaliação TMDB, porque este é o campo de apresentação do protocolo Stremio; não representa votos obtidos no IMDb.
 
 ## 2. Estrutura completa
 
@@ -78,6 +88,7 @@ streamlane/
 ├── scripts/providers.ts
 ├── server/
 │   ├── addon.ts
+│   ├── discovery.ts
 │   ├── http.ts
 │   └── tmdb.ts
 ├── src/

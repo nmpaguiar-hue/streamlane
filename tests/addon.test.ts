@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, encode, decode, catalogs } from '../src/config.js';
-import { providers, discoverParams } from '../server/tmdb.js';
+import { providers, discoverParams, localizeRecord } from '../server/tmdb.js';
 import { catalog, manifest, meta } from '../server/addon.js';
 import handler from '../api/addon.js';
 import poster from '../api/poster.js';
@@ -59,13 +59,40 @@ globalThis.fetch = async (input: any) => {
     data = {
       id: 7,
       name: 'Série',
-      overview: 'Descrição portuguesa',
+      overview: 'Generic Portuguese fallback',
+      translations: {
+        translations: [
+          {
+            iso_639_1: 'pt',
+            iso_3166_1: 'PT',
+            data: { overview: 'Descrição portuguesa', name: 'Série' },
+          },
+        ],
+      },
+      external_ids: { imdb_id: 'tt0000007' },
       seasons: [{ season_number: 1 }],
       images: { logos: [] },
       videos: { results: [] },
       genres: [{ name: 'Drama' }],
     };
-  else if (path.endsWith('/videos')) data = { results: [] };
+  else if (/^(movie|tv)\/\d+$/.test(path)) {
+    const id = Number(path.split('/')[1]);
+    data = {
+      id,
+      external_ids: {
+        imdb_id: id === 1 ? null : `tt${String(id).padStart(7, '0')}`,
+      },
+      translations: {
+        translations: [
+          {
+            iso_639_1: 'pt',
+            iso_3166_1: 'PT',
+            data: { overview: 'Sinopse portuguesa', title: `Filme ${id}` },
+          },
+        ],
+      },
+    };
+  } else if (path.endsWith('/videos')) data = { results: [] };
   else if (path.endsWith('/watch/providers'))
     data = { results: { PT: { flatrate: [{ provider_id: 999 }] } } };
   else if (
@@ -148,13 +175,15 @@ test('discover applies regional availability, ratings threshold and release wind
   assert.equal(p.watch_region, 'PT');
   assert.equal(p.with_watch_providers, '999');
   assert.equal(p['vote_count.gte'], 300);
-  assert(
-    discoverParams(defaults, 'series', 'new', [999])!['first_air_date.gte'],
-  );
+  assert(discoverParams(defaults, 'series', 'new', [999])!['air_date.gte']);
 });
 test('manifest uses configurable hint, IMDb meta resource and user order', async () => {
   const p = await providers('PT');
-  const c = { ...defaults, order: ['series:netflix.rated'] };
+  const c = {
+    ...defaults,
+    layout: 'complete' as const,
+    order: ['series:netflix.rated'],
+  };
   const m = manifest(c, p, 'https://example.com');
   assert.equal(m.catalogs[0].id, 'netflix.rated');
   assert.equal(m.catalogs[0].type, 'series');
@@ -182,7 +211,8 @@ test('pagination fills 100 eligible IMDb entries after missing IDs and does not 
   assert(
     !first.metas.some((m: any) => second.metas.some((n: any) => n.id === m.id)),
   );
-  assert(calls.some((p) => p.includes('external_ids')));
+  assert(calls.some((p) => /^\/3\/movie\/\d+$/.test(p)));
+  assert.equal(first.metas[0].description, 'Sinopse portuguesa');
 });
 test('top has at most ten entries and no second page', async () => {
   const top = await catalog(
@@ -270,4 +300,62 @@ test('poster composition returns PNG with rounded transparency and cache', async
   assert.equal(info.width, 500);
   assert.equal(info.height, 750);
   assert.equal(info.hasAlpha, true);
+});
+
+test('explicit PT translation wins; never use BR or English as pt-PT', () => {
+  const d = {
+    overview: 'English fallback',
+    translations: {
+      translations: [
+        {
+          iso_639_1: 'pt',
+          iso_3166_1: 'BR',
+          data: { overview: 'Sinopse brasileira' },
+        },
+        {
+          iso_639_1: 'pt',
+          iso_3166_1: 'PT',
+          data: { overview: 'Uma equipa em missão.' },
+        },
+      ],
+    },
+  };
+  assert.equal(localizeRecord(d, 'pt-PT').overview, 'Uma equipa em missão.');
+  assert.match(
+    localizeRecord(
+      {
+        overview: 'English',
+        translations: { translations: d.translations.translations.slice(0, 1) },
+      },
+      'pt-PT',
+    ).overview,
+    /ainda não disponível/,
+  );
+  assert.equal(localizeRecord(d, 'en-US').overview, 'English fallback');
+});
+test('compact layout reduces shelves while complete remains available', async () => {
+  const p = await providers('PT');
+  const compact = catalogs(defaults, p);
+  const full = catalogs({ ...defaults, layout: 'complete' }, p);
+  assert(compact.length < full.length);
+  assert.equal(compact.filter((x) => x.platform === 'netflix').length, 2);
+  assert(compact.every((x) => !x.id.includes('genre')));
+  assert(compact.some((x) => x.id === 'netflix.selection'));
+});
+test('compact selections deduplicate titles across source pools', async () => {
+  const d = await catalog(
+    defaults,
+    'movie',
+    'netflix.selection',
+    0,
+    'https://example.com',
+  );
+  assert.equal(new Set(d.metas.map((x) => x.id)).size, d.metas.length);
+  assert.equal(d.metas.length, 100);
+});
+test('series new releases use recent episode dates rather than first premiere cutoff', () => {
+  const p = discoverParams(defaults, 'series', 'new', [999])!;
+  assert(p['air_date.gte']);
+  assert(p['air_date.lte']);
+  assert.equal(p['first_air_date.gte'], undefined);
 });

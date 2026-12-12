@@ -102,12 +102,35 @@ export const configSchema = z
       .max(4)
       .default(['new', 'top', 'rated', 'week']),
     globals: z.boolean().default(true),
+    layout: z.enum(['compact', 'complete']).default('compact'),
+    collections: z
+      .array(
+        z.enum([
+          'popular',
+          'premieres',
+          'classics',
+          'genre0',
+          'genre1',
+          'genre2',
+          'genre3',
+          'genre4',
+        ]),
+      )
+      .max(8)
+      .default(['premieres', 'classics']),
+    revision: z.literal(2).default(2),
     order: z.array(z.string().max(100)).max(100).default([]),
     posters: z.boolean().default(true),
   })
   .strict()
   .superRefine((c, ctx) => {
-    for (const key of ['platforms', 'types', 'modes', 'order'] as const)
+    for (const key of [
+      'platforms',
+      'types',
+      'modes',
+      'order',
+      'collections',
+    ] as const)
       if (new Set(c[key]).size !== c[key].length)
         ctx.addIssue({
           code: 'custom',
@@ -154,17 +177,31 @@ export type Catalog = {
   platform?: string;
   mode: string;
 };
+export const collectionOptions = [
+  { key: 'popular', name: 'Em alta' },
+  { key: 'premieres', name: 'Esta semana' },
+  { key: 'classics', name: 'Clássicos' },
+  { key: 'genre0', name: 'Ação' },
+  { key: 'genre1', name: 'Comédia' },
+  { key: 'genre2', name: 'Terror' },
+  { key: 'genre3', name: 'Documentários' },
+  { key: 'genre4', name: 'Animação' },
+] as const;
 export function catalogs(c: Config, p: ProviderMap): Catalog[] {
   const rows: Catalog[] = [];
   for (const key of c.platforms)
     for (const type of c.types)
       if (p[key]?.[type])
-        for (const mode of c.modes) {
-          const m = modes.find((x) => x.key === mode)!;
+        for (const mode of c.layout === 'compact' ? ['selection'] : c.modes) {
+          const m = modes.find((x) => x.key === mode);
+          const kind = type === 'movie' ? 'Filmes' : 'Séries';
           rows.push({
             id: `${key}.${mode}`,
             type,
-            name: `${platforms.find((x) => x.key === key)!.name} · ${m.icon} ${m.name}`,
+            name:
+              mode === 'selection'
+                ? `${platforms.find((x) => x.key === key)!.name} · ${kind}`
+                : `${platforms.find((x) => x.key === key)!.name} · ${m!.icon} ${m!.name} · ${kind}`,
             platform: key,
             mode,
             extra: mode === 'top' ? [] : [{ name: 'skip', isRequired: false }],
@@ -174,15 +211,19 @@ export function catalogs(c: Config, p: ProviderMap): Catalog[] {
     for (const type of c.types)
       for (const [mode, name] of [
         ['popular', `↗ Em alta · ${c.region}`],
-        ['premieres', '✦ Estreias da semana'],
+        ['premieres', '✦ Esta semana'],
         ['classics', '◆ Clássicos essenciais'],
         ...genreNames.map((g, i) => [`genre${i}`, g]),
       ]) {
-        if (type === 'series' && mode === 'genre2') continue;
+        if (
+          !c.collections.includes(mode as Config['collections'][number]) ||
+          (type === 'series' && mode === 'genre2')
+        )
+          continue;
         rows.push({
           id: `global.${mode}`,
           type,
-          name,
+          name: `${name} · ${type === 'movie' ? 'Filmes' : 'Séries'}`,
           mode,
           extra: [{ name: 'skip', isRequired: false }],
         });

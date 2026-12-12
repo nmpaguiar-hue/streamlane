@@ -95,11 +95,15 @@ export async function providers(region: string): Promise<ProviderMap> {
       ['movie', movies],
       ['series', series],
     ] as const) {
-      const match = data.results.find((r: any) =>
-        p.aliases.some(
-          (a) => a.toLowerCase() === r.provider_name.toLowerCase(),
-        ),
-      );
+      const normalize = (value: string) =>
+        value.trim().toLowerCase().replace(/\s+/g, ' ');
+      const match = p.aliases
+        .map((alias) =>
+          data.results.find(
+            (r: any) => normalize(alias) === normalize(r.provider_name),
+          ),
+        )
+        .find(Boolean);
       if (match)
         out[p.key][type] = {
           id: match.provider_id,
@@ -110,21 +114,44 @@ export async function providers(region: string): Promise<ProviderMap> {
   }
   return out;
 }
-export async function details(type: MediaType, id: number, language: string) {
+// Use the country-specific translation explicitly; a generic Portuguese fallback
+// can otherwise introduce pt-BR text. Never label English as pt-PT.
+export function localizeRecord(d: any, language: string) {
+  if (language !== 'pt-PT') return { ...d };
+  const translation = d.translations?.translations?.find(
+    (x: any) => x.iso_639_1 === 'pt' && x.iso_3166_1 === 'PT',
+  )?.data;
+  return {
+    ...d,
+    overview:
+      translation?.overview?.trim() ||
+      'Sinopse em português de Portugal ainda não disponível.',
+    title: translation?.title || d.title,
+    name: translation?.name || d.name,
+  };
+}
+export async function summary(type: MediaType, id: number, language: string) {
   const d = await tmdb(
+    `${media(type)}/${id}`,
+    { language, append_to_response: 'external_ids,translations' },
+    86400,
+  );
+  return localizeRecord(d, language);
+}
+export async function details(type: MediaType, id: number, language: string) {
+  const source = await tmdb(
     `${media(type)}/${id}`,
     {
       language,
-      append_to_response: 'external_ids,videos,images',
+      append_to_response: 'external_ids,videos,images,translations',
       include_image_language: `${language.split('-')[0]},en,null`,
     },
     86400,
   );
-  if (language !== 'en-US' && (!d.overview || !(d.title || d.name))) {
+  const d = localizeRecord(source, language);
+  if (language !== 'pt-PT' && language !== 'en-US' && !d.overview) {
     const en = await tmdb(`${media(type)}/${id}`, { language: 'en-US' }, 86400);
-    d.overview ||= en.overview;
-    if (type === 'movie') d.title ||= en.title;
-    else d.name ||= en.name;
+    d.overview = en.overview;
   }
   return d;
 }
@@ -155,7 +182,11 @@ export function discoverParams(
   }
   if (mode === 'new' || mode === 'premieres') {
     params.sort_by = `${date}.desc`;
-    params[`${date}.gte`] = dateAgo(mode === 'new' ? 90 : 7);
+    if (type === 'series') {
+      params['air_date.gte'] = dateAgo(mode === 'new' ? 90 : 7);
+      params['air_date.lte'] = dateAgo(0);
+      params.sort_by = 'popularity.desc';
+    } else params[`${date}.gte`] = dateAgo(mode === 'new' ? 90 : 7);
   }
   if (mode === 'rated' || mode === 'classics') {
     params.sort_by = 'vote_average.desc';

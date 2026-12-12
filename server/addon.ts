@@ -7,17 +7,17 @@ import {
 import {
   tmdb,
   providers,
-  external,
+  summary,
   details,
   media,
-  discoverParams,
   dateAgo,
   HttpError,
 } from './tmdb.js';
+import { candidates } from './discovery.js';
 export function manifest(c: Config, p: ProviderMap, origin: string) {
   return {
     id: 'pt.streamlane.catalogs',
-    version: '1.0.0',
+    version: '1.1.0',
     name: 'Streamlane',
     description:
       'As tuas plataformas. Um só início. Catálogos TMDB com disponibilidade regional. Top 10 por popularidade, sem streams.',
@@ -63,7 +63,25 @@ export async function catalog(
   origin: string,
 ) {
   const p = await providers(c.region),
-    row = catalogs(c, p).find((x) => x.type === type && x.id === id);
+    row =
+      catalogs(c, p).find((x) => x.type === type && x.id === id) ||
+      catalogs(
+        {
+          ...c,
+          layout: 'complete',
+          collections: [
+            'popular',
+            'premieres',
+            'classics',
+            'genre0',
+            'genre1',
+            'genre2',
+            'genre3',
+            'genre4',
+          ],
+        },
+        p,
+      ).find((x) => x.type === type && x.id === id);
   if (!row)
     throw new HttpError(
       404,
@@ -74,13 +92,6 @@ export async function catalog(
   if (row.mode === 'top' && skip) return { metas: [] };
   if (type === 'series' && row.mode === 'genre2') return { metas: [] }; // TMDB has no official horror TV genre.
   const provider = row.platform ? p[row.platform]?.[type] : undefined;
-  const keys = c.platforms.length ? c.platforms : Object.keys(p);
-  const ids = provider
-    ? [provider.id]
-    : keys.flatMap((k) => (p[k]?.[type]?.id ? [p[k][type]!.id] : []));
-  if (!ids.length) return { metas: [] };
-  const params = discoverParams(c, type, row.mode, ids);
-  if (!params) return { metas: [] };
   const wanted = row.mode === 'top' ? 10 : skip + 100;
   const eligible: any[] = [];
   const seen = new Set<number>();
@@ -88,41 +99,24 @@ export async function catalog(
   // Bound discovery to 25 TMDB pages (500 candidates), weekly trends to 5 pages.
   const maxPages = row.mode === 'week' ? 5 : 25;
   for (let page = 1; page <= maxPages && eligible.length < wanted; page++) {
-    const data = await tmdb(
-      row.mode === 'week'
-        ? `trending/${media(type)}/week`
-        : `discover/${media(type)}`,
-      row.mode === 'week'
-        ? { language: c.language, page }
-        : { ...params, page },
-      row.mode === 'top' ? 900 : 3600,
-    );
+    const data = await candidates(c, type, row, p, page);
     const batch = await Promise.all(
       data.results.map(async (d: any) => {
         if (seen.has(d.id) || d.adult) return null;
         seen.add(d.id);
-        if (row.mode === 'week' && ids.length) {
-          const availability = await tmdb(
-            `${media(type)}/${d.id}/watch/providers`,
-            {},
-            21600,
-          );
-          const regional = availability.results[c.region];
-          const offers = ['flatrate', 'free', 'ads'].flatMap(
-            (k) => regional?.[k] || [],
-          );
-          if (!offers.some((x: any) => ids.includes(x.provider_id)))
-            return null;
-        }
-        if (
-          row.mode === 'week' &&
-          (d.release_date || d.first_air_date || '9999') > dateAgo(0)
-        )
-          return null;
         try {
-          const x = await external(type, d.id);
+          const localized = await summary(type, d.id, c.language);
+          const x = localized.external_ids || {};
           return /^tt\d+$/.test(x.imdb_id || '')
-            ? { d, imdb: x.imdb_id }
+            ? {
+                d: {
+                  ...d,
+                  overview: localized.overview,
+                  title: localized.title || d.title,
+                  name: localized.name || d.name,
+                },
+                imdb: x.imdb_id,
+              }
             : null;
         } catch (e) {
           if (e instanceof HttpError && e.status === 404) return null;
