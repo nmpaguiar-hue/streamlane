@@ -15,7 +15,33 @@ globalThis.fetch = async (input: any) => {
   calls.push(url.pathname);
   const path = url.pathname.replace('/3/', '');
   let data: any;
-  if (path.startsWith('watch/providers/'))
+  if (url.hostname === 'v3-cinemeta.strem.io') {
+    const type = url.pathname.split('/')[2],
+      id = url.pathname.split('/')[3].replace(/\.json$/, '');
+    data = {
+      meta: {
+        id,
+        type,
+        name: 'Ficha nativa',
+        behaviorHints: {
+          defaultVideoId: type === 'movie' ? id : null,
+          hasScheduledVideos: type === 'series',
+        },
+        ...(type === 'series'
+          ? {
+              videos: [
+                {
+                  id: `${id}:1:1`,
+                  title: 'Piloto nativo',
+                  season: 1,
+                  episode: 1,
+                },
+              ],
+            }
+          : {}),
+      },
+    };
+  } else if (path.startsWith('watch/providers/'))
     data = {
       results: [
         {
@@ -177,7 +203,7 @@ test('discover applies regional availability, ratings threshold and release wind
   assert.equal(p['vote_count.gte'], 300);
   assert(discoverParams(defaults, 'series', 'new', [999])!['air_date.gte']);
 });
-test('manifest uses configurable hint, IMDb meta resource and user order', async () => {
+test('manifest advertises only catalogs and leaves playback providers untouched', async () => {
   const p = await providers('PT');
   const c = {
     ...defaults,
@@ -189,6 +215,7 @@ test('manifest uses configurable hint, IMDb meta resource and user order', async
   assert.equal(m.catalogs[0].type, 'series');
   assert.equal(m.behaviorHints.configurable, true);
   assert.deepEqual(m.idPrefixes, ['tt']);
+  assert.deepEqual(m.resources, ['catalog']);
 });
 test('pagination fills 100 eligible IMDb entries after missing IDs and does not overlap', async () => {
   const first = await catalog(
@@ -413,17 +440,17 @@ test('catalogue names stay plain and original posters ignore legacy decoration p
   );
 });
 
-test('movie metadata includes an explicit playable IMDb video identity', async () => {
+test('legacy movie metadata preserves native playback hints without synthetic videos', async () => {
   const result = await meta(defaults, 'movie', 'tt0000007');
   assert.equal(result.meta.behaviorHints.defaultVideoId, 'tt0000007');
-  assert.equal(result.meta.videos[0].id, 'tt0000007');
-  assert.equal(result.meta.videos[0].streams, undefined);
+  assert.equal(result.meta.videos, undefined);
 });
 test('episode metadata resolves both normal and percent-encoded episode IDs', async () => {
   for (const id of ['tt0000007:1:1', 'tt0000007%3A1%3A1']) {
     const result = await meta(defaults, 'series', id);
     assert.equal(result.meta.id, 'tt0000007');
-    assert.equal(result.meta.behaviorHints.defaultVideoId, 'tt0000007:1:1');
+    assert.equal(result.meta.behaviorHints.defaultVideoId, null);
+    assert.equal(result.meta.videos[0].id, 'tt0000007:1:1');
   }
   await assert.rejects(() => meta(defaults, 'movie', 'tt0000007:1:1'));
 });
@@ -442,4 +469,19 @@ test('default and configured meta routes both return a title instead of rejectin
     assert.equal(res.code, 200);
     assert.equal(res.body.meta.id, 'tt0000007');
   }
+});
+
+test('catalog previews do not override the native video selection', async () => {
+  const result = await catalog(
+    defaults,
+    'movie',
+    'netflix.top',
+    0,
+    'https://example.com',
+  );
+  assert(
+    result.metas.every(
+      (m) => !('videos' in m) && !('streams' in m) && !('behaviorHints' in m),
+    ),
+  );
 });

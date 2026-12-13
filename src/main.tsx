@@ -39,10 +39,10 @@ function initial() {
   try {
     const segment = location.pathname.split('/').filter(Boolean)[0];
     if (segment && segment !== 'configure')
-      return { ...decode(segment), revision: 4 as const, posters: false };
+      return { ...decode(segment), revision: 5 as const, posters: false };
     const saved = localStorage.getItem('streamlane');
     return saved
-      ? { ...decode(saved), revision: 4 as const, posters: false }
+      ? { ...decode(saved), revision: 5 as const, posters: false }
       : defaults;
   } catch {
     return defaults;
@@ -171,7 +171,7 @@ function App() {
       <header>
         <a href="/" className="brand">
           <img src="/logo.svg" alt="" />
-          streamlane<span>1.1.2</span>
+          streamlane<span>1.2.0</span>
         </a>
         <a className="nav-link" href="#configuracao">
           Personalizar
@@ -746,8 +746,8 @@ function App() {
                     <br />
                     Sem registo. Sem palavras-passe.
                     <br />
-                    Versão 1.1.2: os nomes dos catálogos não contêm estrelas ou
-                    setas.
+                    Versão 1.2.0: fichas nativas do Stremio para compatibilidade
+                    na TV.
                     <br />
                     Alteraste as linhas? Reinstala esta configuração no Stremio.
                   </small>
@@ -775,7 +775,10 @@ function App() {
                 <p>
                   O teu próximo favorito, sem complicações.
                   <br />
-                  <span>Apenas catálogos e metadados. Sem streams.</span>
+                  <span>
+                    Catálogos Streamlane. Fichas e reprodução pelos addons do
+                    Stremio.
+                  </span>
                 </p>
               </div>
             </aside>
@@ -821,9 +824,10 @@ function App() {
             inclui episódios recentes de séries já existentes.
           </p>
           <p>
-            As sinopses dão prioridade a português de Portugal, seguido de
-            português do Brasil e inglês. Outros addons podem ter prioridade no
-            ecrã de detalhes do Stremio. O addon acrescenta catálogos. O Stremio
+            Nos catálogos, as sinopses dão prioridade a português de Portugal,
+            seguido de português do Brasil e inglês. As fichas e os episódios
+            são fornecidos pelos addons nativos do Stremio; o idioma desses
+            ecrãs depende deles. O addon acrescenta catálogos. O Stremio
             controla a apresentação, a prioridade dos metadados e a ordem final
             do Board. O TMDB não dispõe de um género oficial de terror para
             séries; esse catálogo só aparece em filmes.

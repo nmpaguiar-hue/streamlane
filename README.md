@@ -4,7 +4,16 @@ As tuas plataformas. Um só início.
 
 Addon configurável de catálogos para Stremio, em TypeScript, com página de instalação React, TMDB e funções Node.js na Vercel. Só fornece catálogos e metadados. Não fornece streams.
 
-## Versão 1.1.2
+## Versão 1.2.0
+
+- Modo de compatibilidade: o manifest anuncia apenas `catalog`. Fichas, episódios e reprodução ficam a cargo dos addons nativos já instalados, tal como na pesquisa normal do Stremio.
+- Os catálogos deixam de incluir `behaviorHints.defaultVideoId` ou vídeos sintéticos.
+- Instalações antigas que ainda pedem os nossos endpoints de `meta` recebem a resposta oficial Cinemeta sem alterações nos episódios ou nos parâmetros de reprodução.
+- As sinopses pt-PT → pt-BR → inglês continuam nas pré-visualizações dos catálogos. No ecrã completo de detalhes, o idioma passa a depender do fornecedor nativo de metadados e das definições do Stremio.
+- A comparação confirmada pelo utilizador era: a mesma fonte funcionava na Fire TV pela pesquisa normal e falhava quando aberta através do addon. Esta versão elimina a substituição da ficha que diferenciava os dois caminhos.
+- Não são acrescentadas fontes de reprodução nem alterados outros addons. A confirmação no dispositivo do utilizador continua necessária.
+
+## Versão 1.1.2 (histórico)
 
 - Metadados com ID de episódio (`tt…:temporada:episódio`) passam a resolver a série, incluindo IDs com dois pontos codificados no URL.
 - Filmes incluem um vídeo explícito e `behaviorHints.defaultVideoId` com o ID IMDb. Não se incluem streams embutidos: outros addons continuam a poder fornecer fontes.
