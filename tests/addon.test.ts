@@ -412,3 +412,34 @@ test('catalogue names stay plain and original posters ignore legacy decoration p
     data.metas.every((m) => m.poster?.startsWith('https://image.tmdb.org/')),
   );
 });
+
+test('movie metadata includes an explicit playable IMDb video identity', async () => {
+  const result = await meta(defaults, 'movie', 'tt0000007');
+  assert.equal(result.meta.behaviorHints.defaultVideoId, 'tt0000007');
+  assert.equal(result.meta.videos[0].id, 'tt0000007');
+  assert.equal(result.meta.videos[0].streams, undefined);
+});
+test('episode metadata resolves both normal and percent-encoded episode IDs', async () => {
+  for (const id of ['tt0000007:1:1', 'tt0000007%3A1%3A1']) {
+    const result = await meta(defaults, 'series', id);
+    assert.equal(result.meta.id, 'tt0000007');
+    assert.equal(result.meta.behaviorHints.defaultVideoId, 'tt0000007:1:1');
+  }
+  await assert.rejects(() => meta(defaults, 'movie', 'tt0000007:1:1'));
+});
+test('default and configured meta routes both return a title instead of rejecting resource as config', async () => {
+  const req = {
+    method: 'GET',
+    headers: { host: 'example.com' },
+    socket: { remoteAddress: 'routes' },
+  } as unknown as VercelRequest;
+  for (const route of [
+    'meta/movie/tt0000007.json',
+    `${encode(defaults)}/meta/movie/tt0000007.json`,
+  ]) {
+    const res = response();
+    await handler({ ...req, query: { route } } as any, res as any);
+    assert.equal(res.code, 200);
+    assert.equal(res.body.meta.id, 'tt0000007');
+  }
+});

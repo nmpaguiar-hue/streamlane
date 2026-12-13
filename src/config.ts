@@ -118,7 +118,7 @@ export const configSchema = z
       )
       .max(8)
       .default(['premieres', 'classics']),
-    revision: z.union([z.literal(2), z.literal(3)]).default(3),
+    revision: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(4),
     order: z.array(z.string().max(100)).max(100).default([]),
     posters: z.boolean().default(false),
   })

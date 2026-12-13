@@ -9,8 +9,8 @@ import { candidates } from './discovery.js';
 export function manifest(c: Config, p: ProviderMap, origin: string) {
   return {
     id: 'pt.streamlane.catalogs',
-    version: '1.1.1',
-    name: 'Streamlane',
+    version: '1.1.2',
+    name: 'Streamlane 1.1.2',
     description:
       'As tuas plataformas. Um só início. Catálogos TMDB com disponibilidade regional. Top 10 por popularidade, sem streams.',
     logo: `${origin}/logo.svg`,
@@ -45,6 +45,7 @@ function baseMeta(d: any, type: MediaType, imdb: string) {
     releaseInfo: (d.release_date || d.first_air_date || '').slice(0, 4),
     imdbRating: d.vote_average ? Number(d.vote_average).toFixed(1) : undefined,
     posterShape: 'poster',
+    ...(type === 'movie' ? { behaviorHints: { defaultVideoId: imdb } } : {}),
   };
 }
 export async function catalog(
@@ -127,7 +128,16 @@ export async function catalog(
   };
 }
 export async function meta(c: Config, type: MediaType, imdb: string) {
-  if (!/^tt\d{5,12}$/.test(imdb)) throw new HttpError(400, 'ID IMDb inválido');
+  let requested: string;
+  try {
+    requested = decodeURIComponent(imdb);
+  } catch {
+    throw new HttpError(400, 'ID IMDb inválido');
+  }
+  const match = /^(tt\d{5,12})(?::(\d{1,4}):(\d{1,4}))?$/.exec(requested);
+  if (!match || (type === 'movie' && match[2] !== undefined))
+    throw new HttpError(400, 'ID IMDb inválido');
+  imdb = match[1];
   const found = await tmdb(
     `find/${imdb}`,
     { external_source: 'imdb_id', language: c.language },
@@ -164,6 +174,16 @@ export async function meta(c: Config, type: MediaType, imdb: string) {
       },
     ],
   };
+  if (type === 'movie')
+    result.videos = [
+      {
+        id: imdb,
+        title: result.name,
+        ...(d.release_date
+          ? { released: `${d.release_date}T00:00:00.000Z` }
+          : {}),
+      },
+    ];
   // Episode identifiers keep compatibility with stream addons: tt123:season:episode.
   if (type === 'series')
     result.videos = (
@@ -172,24 +192,44 @@ export async function meta(c: Config, type: MediaType, imdb: string) {
           .filter((s: any) => s.season_number > 0)
           .slice(0, 60)
           .map(async (s: any) => {
-            const season = await tmdb(
-              `tv/${d.id}/season/${s.season_number}`,
-              { language: c.language },
-              86400,
-            );
-            return season.episodes.map((e: any) => ({
-              id: `${imdb}:${e.season_number}:${e.episode_number}`,
-              title: e.name || `Episódio ${e.episode_number}`,
-              season: e.season_number,
-              episode: e.episode_number,
-              released: e.air_date ? `${e.air_date}T00:00:00.000Z` : undefined,
-              overview: e.overview,
-              thumbnail: e.still_path
-                ? `https://image.tmdb.org/t/p/w500${e.still_path}`
-                : undefined,
-            }));
+            let season;
+            try {
+              season = await tmdb(
+                `tv/${d.id}/season/${s.season_number}`,
+                { language: c.language },
+                86400,
+              );
+            } catch (e) {
+              if (e instanceof HttpError && e.status === 404) return [];
+              throw e;
+            }
+            return (season.episodes || [])
+              .filter(
+                (e: any) =>
+                  Number.isInteger(e.season_number) &&
+                  Number.isInteger(e.episode_number),
+              )
+              .map((e: any) => ({
+                id: `${imdb}:${e.season_number}:${e.episode_number}`,
+                title: e.name || `Episódio ${e.episode_number}`,
+                season: e.season_number,
+                episode: e.episode_number,
+                released: e.air_date
+                  ? `${e.air_date}T00:00:00.000Z`
+                  : undefined,
+                overview: e.overview,
+                thumbnail: e.still_path
+                  ? `https://image.tmdb.org/t/p/w500${e.still_path}`
+                  : undefined,
+              }));
           }),
       )
     ).flat();
+  if (
+    type === 'series' &&
+    match[2] !== undefined &&
+    result.videos.some((v: any) => v.id === requested)
+  )
+    result.behaviorHints = { defaultVideoId: requested };
   return { meta: result };
 }

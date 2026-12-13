@@ -10,11 +10,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route.length > 8000) throw new HttpError(400, 'URL demasiado longo');
     const parts = route.split('/');
     const plain = route === 'manifest.json';
-    const c = decode(plain ? undefined : parts.shift());
+    const unconfigured = plain || ['catalog', 'meta'].includes(parts[0]);
+    const c = decode(unconfigured ? undefined : parts.shift());
     const base = origin(req);
     if (plain || parts.join('/') === 'manifest.json') {
       const p = await providers(c.region);
-      cached(res, 21600);
+      res.setHeader(
+        'Cache-Control',
+        'public, max-age=0, s-maxage=60, stale-while-revalidate=60',
+      );
       return res.json(manifest(c, p, base));
     }
     const [resource, type, id, extra] = parts;

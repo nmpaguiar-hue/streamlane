@@ -4,6 +4,15 @@ As tuas plataformas. Um só início.
 
 Addon configurável de catálogos para Stremio, em TypeScript, com página de instalação React, TMDB e funções Node.js na Vercel. Só fornece catálogos e metadados. Não fornece streams.
 
+## Versão 1.1.2
+
+- Metadados com ID de episódio (`tt…:temporada:episódio`) passam a resolver a série, incluindo IDs com dois pontos codificados no URL.
+- Filmes incluem um vídeo explícito e `behaviorHints.defaultVideoId` com o ID IMDb. Não se incluem streams embutidos: outros addons continuam a poder fornecer fontes.
+- Rotas de metadados e catálogo disponíveis com e sem configuração no caminho.
+- Uma temporada removida no TMDB (404) deixa de impedir a abertura de toda a série.
+- A instalação identifica-se como **Streamlane 1.1.2** e os manifests passam a usar cache curta. Instalações antigas podem conservar os nomes anteriores: é necessário remover a entrada antiga e instalar o URL atual.
+- As verificações HTTP validam a abertura das fichas. Não confirmam a reprodução num dispositivo nem a existência de fontes noutros addons.
+
 ## Versão 1.1.1
 
 - Nomes de catálogos sem estrelas, setas ou outros símbolos decorativos.

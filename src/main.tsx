@@ -39,10 +39,10 @@ function initial() {
   try {
     const segment = location.pathname.split('/').filter(Boolean)[0];
     if (segment && segment !== 'configure')
-      return { ...decode(segment), revision: 3 as const, posters: false };
+      return { ...decode(segment), revision: 4 as const, posters: false };
     const saved = localStorage.getItem('streamlane');
     return saved
-      ? { ...decode(saved), revision: 3 as const, posters: false }
+      ? { ...decode(saved), revision: 4 as const, posters: false }
       : defaults;
   } catch {
     return defaults;
@@ -171,7 +171,7 @@ function App() {
       <header>
         <a href="/" className="brand">
           <img src="/logo.svg" alt="" />
-          streamlane<span>para Stremio</span>
+          streamlane<span>1.1.2</span>
         </a>
         <a className="nav-link" href="#configuracao">
           Personalizar
@@ -745,6 +745,9 @@ function App() {
                     A tua configuração fica guardada no URL.
                     <br />
                     Sem registo. Sem palavras-passe.
+                    <br />
+                    Versão 1.1.2: os nomes dos catálogos não contêm estrelas ou
+                    setas.
                     <br />
                     Alteraste as linhas? Reinstala esta configuração no Stremio.
                   </small>
